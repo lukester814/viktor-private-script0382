@@ -10,6 +10,7 @@ import com.plebsscripts.viktor.notify.DiscordNotifier;
 import com.plebsscripts.viktor.util.Logs;
 import com.plebsscripts.viktor.util.WorldDetector;
 import com.plebsscripts.viktor.core.SmartRotation;
+import com.plebsscripts.viktor.monitor.LagDetector;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -59,6 +60,9 @@ public class StateMachine {
     private final Map<String, Long> failedProbes = new ConcurrentHashMap<>();
     private static final long PROBE_FAIL_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
 
+    // NEW: Lag detection
+    private final LagDetector lagDetector;
+
     // Constructor with all dependencies
     public StateMachine(Settings s, List<ItemConfig> it, SafeCoordinator c, LimitTracker lt,
                         GENavigator n, GEOffers o, MarginProbe p, PriceModel pm,
@@ -83,7 +87,9 @@ public class StateMachine {
         this.humanBehavior = new HumanBehavior(ab);
         this.lastAction = System.currentTimeMillis();
         this.geHandler = handler;
+        this.lagDetector = new LagDetector();
         Logs.info("StateMachine: SmartMouse integration enabled");
+        Logs.info("StateMachine: Lag detection enabled");
     }
 
     public void start() {
@@ -164,9 +170,20 @@ public class StateMachine {
     public LimitTracker getLimitTracker() { return limits; }
     public Phase getPhase() { return phase; }
     public ItemConfig getCurrentItem() { return current; }
+    public LagDetector getLagDetector() { return lagDetector; }
 
     /** Main tick loop called from onLoop() */
     public int tick() {
+        // Record tick for lag detection
+        lagDetector.recordTick();
+
+        // Check for severe lag and pause if needed
+        if (lagDetector.isSevereLag()) {
+            Logs.warn("⚠ Severe lag detected - pausing bot for 10 seconds");
+            timers.sleepGaussian(10000, 2000);
+            return 1000;
+        }
+
         if (workingQueue == null || workingQueue.isEmpty()) {
             Logs.warn("No items available, idling...");
             updateItemQueue(); // Try to refresh
@@ -252,11 +269,14 @@ public class StateMachine {
 
             case BUY_BULK:
                 // Check if GE has free slots
+                lagDetector.startAction();
                 if (!ge.ensureOpen()) {
                     Logs.warn("Cannot open GE");
+                    lagDetector.endAction();
                     phase = Phase.ROTATE;
                     break;
                 }
+                lagDetector.endAction();
 
                 int freeSlots = ge.freeSlots();
                 ge.close();

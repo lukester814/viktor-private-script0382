@@ -64,6 +64,8 @@ public class ProfitTracker {
     public long getTotalGp() { return realizedGp + unrealizedGp; }
     public int getTotalBuys() { return totalBuys; }
     public int getTotalSells() { return totalSells; }
+    public int getTotalTrades() { return totalBuys + totalSells; }
+    public long getTotalProfit() { return realizedGp; }
     public long getRuntimeMs() { return System.currentTimeMillis() - startTime; }
 
     public long getGpPerHour() {

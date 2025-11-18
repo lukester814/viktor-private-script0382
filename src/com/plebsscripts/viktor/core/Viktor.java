@@ -12,6 +12,7 @@ import com.plebsscripts.viktor.ui.AppGUI;
 import com.plebsscripts.viktor.ui.ItemTableModel;
 import com.plebsscripts.viktor.util.Logs;
 import com.plebsscripts.viktor.util.WorldDetector;
+import com.plebsscripts.viktor.monitor.BanRateTracker;
 import org.dreambot.api.script.AbstractScript;
 import org.dreambot.api.script.ScriptManifest;
 import org.dreambot.api.script.Category;
@@ -35,9 +36,11 @@ public class Viktor extends AbstractScript {
     private ProfitTracker profit;
     private HotReloader hotReloader;
     private File dataDir;
+    private BanRateTracker banTracker;
 
     // Flag to track if we've initialized after Start button
     private boolean initialized = false;
+    private long lastBanTrackerUpdate = 0;
 
     @Override
     public void onStart() {
@@ -110,6 +113,29 @@ public class Viktor extends AbstractScript {
         // Update GUI with live stats
         if (gui != null && profit != null) {
             gui.setLiveStats(profit.summary());
+        }
+
+        // Update ban tracker periodically (every 60 seconds)
+        if (banTracker != null && profit != null) {
+            long now = System.currentTimeMillis();
+            if (now - lastBanTrackerUpdate > 60000) { // 60 seconds
+                String currentItem = state.getCurrentItem() != null ? state.getCurrentItem().itemName : "None";
+                banTracker.updateSessionStats(
+                    profit.getTotalTrades(),
+                    profit.getTotalProfit(),
+                    currentItem
+                );
+
+                // Track lag spikes from state machine
+                if (state.getLagDetector() != null) {
+                    int lagSpikes = state.getLagDetector().getTotalLagSpikes();
+                    // Only record if we have new lag spikes since last check
+                    // This is simplified - you could track deltas if needed
+                }
+
+                banTracker.persist();
+                lastBanTrackerUpdate = now;
+            }
         }
 
         // Main state machine tick
@@ -304,6 +330,7 @@ public class Viktor extends AbstractScript {
             LimitTracker limits = LimitStore.loadForAccount(dataDir, settings.getAccountName());
             DiscordNotifier notify = DiscordNotifier.fromSettings(settings);
             profit = new ProfitTracker();
+            banTracker = new BanRateTracker(settings.getAccountName());
 
             GEApiDreamBotAdapter geAdapter = GEApiDreamBotAdapter.instance();
             GENavigator nav = new GENavigator();
@@ -390,6 +417,25 @@ public class Viktor extends AbstractScript {
 
         if (settings != null && dataDir != null) {
             SettingsStore.save(dataDir, settings);
+        }
+
+        // Save ban tracking data
+        if (banTracker != null && profit != null) {
+            String currentItem = state != null && state.getCurrentItem() != null ?
+                state.getCurrentItem().itemName : "None";
+            banTracker.updateSessionStats(
+                profit.getTotalTrades(),
+                profit.getTotalProfit(),
+                currentItem
+            );
+            banTracker.persist();
+            Logs.info("Ban rate data saved to: " + banTracker.getReportFilePath());
+            Logs.info(banTracker.getSummaryStats());
+        }
+
+        // Log lag statistics
+        if (state != null && state.getLagDetector() != null) {
+            Logs.info(state.getLagDetector().getDetailedStats());
         }
 
         // Log final stats

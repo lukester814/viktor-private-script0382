@@ -110,17 +110,17 @@ public class OnPaintOverlay {
 
         // ALWAYS draw semi-transparent overlay for readability
         g2.setColor(new Color(0, 0, 0, 200)); // Black with 78% opacity
-        g2.fillRoundRect(posX, posY, 500, 160, 15, 15);
+        g2.fillRoundRect(posX, posY, 500, 180, 15, 15);
 
         // Gold border (Plebs theme)
         g2.setColor(new Color(225, 188, 23, 220));
         g2.setStroke(new BasicStroke(3));
-        g2.drawRoundRect(posX, posY, 500, 160, 15, 15);
+        g2.drawRoundRect(posX, posY, 500, 180, 15, 15);
 
         // Inner shadow for depth
         g2.setColor(new Color(0, 0, 0, 100));
         g2.setStroke(new BasicStroke(1));
-        g2.drawRoundRect(posX + 2, posY + 2, 496, 156, 13, 13);
+        g2.drawRoundRect(posX + 2, posY + 2, 496, 176, 13, 13);
 
         // === HEADER ===
         g2.setFont(headerFont);
@@ -185,6 +185,28 @@ public class OnPaintOverlay {
             g2.setColor(marginColor);
             g2.setFont(new Font("Verdana", Font.BOLD, 13));
             g2.drawString(marginStr + " gp", col1X + 110, bottomY);
+        }
+
+        // Lag status - bottom right
+        g2.setFont(dataFont);
+        if (state != null && state.getLagDetector() != null) {
+            String lagStatus = state.getLagDetector().getCompactStatus();
+            int lagHealth = state.getLagDetector().getLagHealthPercent();
+
+            // Color code based on lag health
+            Color lagColor;
+            if (lagHealth >= 90) {
+                lagColor = new Color(0, 200, 0); // Green
+            } else if (lagHealth >= 70) {
+                lagColor = new Color(200, 200, 0); // Yellow
+            } else if (lagHealth >= 50) {
+                lagColor = new Color(255, 150, 0); // Orange
+            } else {
+                lagColor = new Color(200, 0, 0); // Red
+            }
+
+            g2.setColor(lagColor);
+            g2.drawString(lagStatus, col2X + 50, bottomY);
         }
     }
 
