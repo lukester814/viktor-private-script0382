@@ -108,19 +108,19 @@ public class OnPaintOverlay {
             g2.drawImage(background, posX, posY, null);
         }
 
-        // ALWAYS draw semi-transparent overlay for readability
+        // ALWAYS draw semi-transparent overlay for readability - EXPANDED for analytics
         g2.setColor(new Color(0, 0, 0, 200)); // Black with 78% opacity
-        g2.fillRoundRect(posX, posY, 500, 160, 15, 15);
+        g2.fillRoundRect(posX, posY, 500, 220, 15, 15);
 
         // Gold border (Plebs theme)
         g2.setColor(new Color(225, 188, 23, 220));
         g2.setStroke(new BasicStroke(3));
-        g2.drawRoundRect(posX, posY, 500, 160, 15, 15);
+        g2.drawRoundRect(posX, posY, 500, 220, 15, 15);
 
         // Inner shadow for depth
         g2.setColor(new Color(0, 0, 0, 100));
         g2.setStroke(new BasicStroke(1));
-        g2.drawRoundRect(posX + 2, posY + 2, 496, 156, 13, 13);
+        g2.drawRoundRect(posX + 2, posY + 2, 496, 216, 13, 13);
 
         // === HEADER ===
         g2.setFont(headerFont);
@@ -145,13 +145,21 @@ public class OnPaintOverlay {
         g2.drawString("Total Profit: " + formatGp(profit.getRealizedGp()), col1X, col1Y + 25);
         g2.drawString("GP/Hour: " + formatGp(profit.getGpPerHour()), col1X, col1Y + 50);
 
-        // Column 2 - Trade Stats
+        // Column 2 - Trade Stats with Margin
         int col2X = posX + 200;
         int col2Y = posY + 30;
 
         g2.drawString("Buys: " + profit.getTotalBuys(), col2X, col2Y);
         g2.drawString("Sells: " + profit.getTotalSells(), col2X, col2Y + 25);
-        g2.drawString("Items: " + (state != null ? getItemCount() : "0"), col2X, col2Y + 50);
+
+        // Show average margin percentage
+        double avgMargin = profit.getAvgMarginPercent();
+        String marginStr = String.format("%.2f%%", avgMargin);
+        Color marginColor = avgMargin > 0 ? new Color(0, 200, 0) : new Color(200, 100, 0);
+        g2.drawString("Avg Margin: ", col2X, col2Y + 50);
+        g2.setColor(marginColor);
+        g2.drawString(marginStr, col2X + 85, col2Y + 50);
+        g2.setColor(Color.WHITE);
 
         // Column 3 - Current Status
         int col3X = posX + 350;
@@ -172,19 +180,44 @@ public class OnPaintOverlay {
             g2.drawString("All clear", col3X, col3Y + 50);
         }
 
-        // Bottom row - Current margin
-        g2.setColor(Color.WHITE); // WHITE for readability
-        int bottomY = posY + 130;
+        // === ANALYTICS DIVIDER ===
+        int dividerY = posY + 100;
+        g2.setColor(new Color(225, 188, 23, 150)); // Gold divider
+        g2.setStroke(new BasicStroke(1));
+        g2.drawLine(col1X, dividerY, posX + 480, dividerY);
 
+        // === ANALYTICS SECTION ===
+        g2.setFont(new Font("Verdana", Font.BOLD, 11));
+        g2.setColor(new Color(225, 188, 23)); // Gold header
+        g2.drawString("ANALYTICS", col1X, dividerY + 15);
+
+        g2.setFont(dataFont);
+        g2.setColor(Color.WHITE);
+        int analyticsY = dividerY + 35;
+
+        // Row 1: Total Spent & Earned
+        long totalBuyGp = profit.getTotalBuys() > 0 ?
+            (long)(profit.getTotalBuys() * profit.getAvgBuyPrice()) : 0;
+        long totalSellGp = profit.getTotalSells() > 0 ?
+            (long)(profit.getTotalSells() * profit.getAvgSellPrice()) : 0;
+
+        g2.drawString("Total Spent: " + formatGp(totalBuyGp), col1X, analyticsY);
+        g2.drawString("Total Earned: " + formatGp(totalSellGp), col2X, analyticsY);
+
+        // Row 2: Best performing item & Current margin
+        String bestItem = getBestItem();
+        g2.drawString("Best Item: " + truncate(bestItem, 20), col1X, analyticsY + 25);
+
+        // Current margin for active item
         if (cur != null) {
             int margin = cur.getSellPrice() - cur.getBuyPrice();
             String marginStr = margin >= 0 ? "+" + df0.format(margin) : df0.format(margin);
-            Color marginColor = margin > 0 ? new Color(0, 150, 0) : new Color(200, 0, 0);
+            Color curMarginColor = margin > 0 ? new Color(0, 200, 0) : new Color(200, 0, 0);
 
-            g2.drawString("Current Margin: ", col1X, bottomY);
-            g2.setColor(marginColor);
-            g2.setFont(new Font("Verdana", Font.BOLD, 13));
-            g2.drawString(marginStr + " gp", col1X + 110, bottomY);
+            g2.drawString("Current Margin: ", col2X, analyticsY + 25);
+            g2.setColor(curMarginColor);
+            g2.setFont(new Font("Verdana", Font.BOLD, 12));
+            g2.drawString(marginStr + " gp", col2X + 105, analyticsY + 25);
         }
     }
 
@@ -242,6 +275,33 @@ public class OnPaintOverlay {
             return state.getCurrentItem() != null ? 1 : 0;
         } catch (Exception e) {
             return 0;
+        }
+    }
+
+    private String getBestItem() {
+        try {
+            Map<String, ProfitTracker.ItemStats> stats = profit.getItemStats();
+            if (stats == null || stats.isEmpty()) {
+                return "—";
+            }
+
+            String bestItem = null;
+            long bestProfit = Long.MIN_VALUE;
+
+            for (Map.Entry<String, ProfitTracker.ItemStats> entry : stats.entrySet()) {
+                long itemProfit = entry.getValue().getProfit();
+                if (itemProfit > bestProfit) {
+                    bestProfit = itemProfit;
+                    bestItem = entry.getKey();
+                }
+            }
+
+            if (bestItem != null && bestProfit > 0) {
+                return bestItem + " (+" + formatGp(bestProfit) + ")";
+            }
+            return "—";
+        } catch (Exception e) {
+            return "—";
         }
     }
 }
