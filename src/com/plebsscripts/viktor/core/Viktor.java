@@ -406,4 +406,11 @@ public class Viktor extends AbstractScript {
             overlay.paint(g);
         }
     }
+
+    @Override
+    public void onMouseClicked(java.awt.event.MouseEvent e) {
+        if (overlay != null) {
+            overlay.handleClick(e.getX(), e.getY());
+        }
+    }
 }
