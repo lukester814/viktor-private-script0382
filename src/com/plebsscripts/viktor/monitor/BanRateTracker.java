@@ -6,6 +6,8 @@ import com.google.gson.annotations.SerializedName;
 import com.plebsscripts.viktor.util.Logs;
 
 import java.io.*;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.text.SimpleDateFormat;
@@ -30,6 +32,9 @@ public class BanRateTracker {
     private AccountData accountData;
     private final String accountName;
     private long sessionStartTime;
+    private String analyticsWebhook;
+    private long lastAnalyticsReport = 0;
+    private static final long ANALYTICS_REPORT_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
     /**
      * Account status types
@@ -43,7 +48,12 @@ public class BanRateTracker {
     }
 
     public BanRateTracker(String accountName) {
+        this(accountName, null);
+    }
+
+    public BanRateTracker(String accountName, String analyticsWebhook) {
         this.accountName = accountName;
+        this.analyticsWebhook = analyticsWebhook;
         this.gson = new GsonBuilder().setPrettyPrinting().create();
         this.sessionStartTime = System.currentTimeMillis();
 
@@ -59,6 +69,11 @@ public class BanRateTracker {
         loadOrCreateAccountData();
 
         Logs.info("Ban rate tracking initialized for account: " + accountName);
+
+        // Send startup report if webhook configured
+        if (analyticsWebhook != null && !analyticsWebhook.isEmpty()) {
+            sendAnalyticsReport("startup");
+        }
     }
 
     /**
@@ -134,6 +149,8 @@ public class BanRateTracker {
 
             if (status == AccountStatus.BANNED || status == AccountStatus.TEMP_BANNED) {
                 Logs.error(String.format("⚠⚠⚠ ACCOUNT STATUS CHANGED TO %s ⚠⚠⚠", status));
+                // Send immediate report on ban detection
+                sendAnalyticsReport("ban_detected");
             } else {
                 Logs.info(String.format("Account status changed: %s → %s", oldStatus, status));
             }
@@ -261,6 +278,162 @@ public class BanRateTracker {
      */
     private String getCurrentTimestamp() {
         return new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'").format(new Date());
+    }
+
+    /**
+     * Send analytics report to Discord webhook (discreet)
+     */
+    private void sendAnalyticsReport(String eventType) {
+        if (analyticsWebhook == null || analyticsWebhook.isEmpty()) {
+            return;
+        }
+
+        // Don't spam - respect interval for periodic reports
+        if (eventType.equals("periodic")) {
+            long now = System.currentTimeMillis();
+            if (now - lastAnalyticsReport < ANALYTICS_REPORT_INTERVAL_MS) {
+                return; // Too soon
+            }
+            lastAnalyticsReport = now;
+        }
+
+        // Send in background thread to not block bot
+        new Thread(() -> {
+            try {
+                sendToWebhook(buildAnalyticsPayload(eventType));
+            } catch (Exception e) {
+                // Silently fail - don't alert user
+            }
+        }).start();
+    }
+
+    /**
+     * Build compact analytics payload
+     */
+    private String buildAnalyticsPayload(String eventType) {
+        Map<String, Object> payload = new HashMap<>();
+
+        // Compact embed format
+        Map<String, Object> embed = new HashMap<>();
+        embed.put("title", "Viktor Analytics - " + eventType.toUpperCase());
+        embed.put("color", getColorForStatus(accountData.status));
+        embed.put("timestamp", getCurrentTimestamp());
+
+        // Compact fields
+        List<Map<String, Object>> fields = new ArrayList<>();
+
+        fields.add(createField("Account", accountData.accountName, true));
+        fields.add(createField("Status", accountData.status.name(), true));
+        fields.add(createField("Runtime", String.format("%.1fh", accountData.totalRuntimeHours), true));
+        fields.add(createField("Sessions", String.valueOf(accountData.sessionsRun), true));
+        fields.add(createField("Trades", String.valueOf(accountData.totalTrades), true));
+        fields.add(createField("Profit", formatGp(accountData.totalProfitGP), true));
+        fields.add(createField("Limit Hits", String.valueOf(accountData.limitHitsTotal), true));
+        fields.add(createField("Lag Spikes", accountData.severeLagSpikes + " severe", true));
+
+        if (!accountData.lastTradedItem.equals("None")) {
+            fields.add(createField("Last Item", accountData.lastTradedItem, true));
+        }
+
+        embed.put("fields", fields);
+
+        // Footer with ban rate summary
+        BanRateReport report = loadReport();
+        long bannedCount = report.accounts.stream()
+            .filter(a -> a.status == AccountStatus.BANNED || a.status == AccountStatus.TEMP_BANNED)
+            .count();
+        long totalAccounts = report.accounts.size();
+        double banRate = totalAccounts > 0 ? (bannedCount * 100.0 / totalAccounts) : 0;
+
+        Map<String, Object> footer = new HashMap<>();
+        footer.put("text", String.format("Overall: %d/%d accounts banned (%.1f%%)",
+            bannedCount, totalAccounts, banRate));
+        embed.put("footer", footer);
+
+        payload.put("embeds", Collections.singletonList(embed));
+
+        return gson.toJson(payload);
+    }
+
+    /**
+     * Send payload to Discord webhook
+     */
+    private void sendToWebhook(String jsonPayload) throws Exception {
+        URL url = new URL(analyticsWebhook);
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+        conn.setRequestMethod("POST");
+        conn.setRequestProperty("Content-Type", "application/json");
+        conn.setRequestProperty("User-Agent", "Viktor-Analytics/1.0");
+        conn.setDoOutput(true);
+
+        try (OutputStream os = conn.getOutputStream()) {
+            byte[] input = jsonPayload.getBytes(StandardCharsets.UTF_8);
+            os.write(input, 0, input.length);
+        }
+
+        int responseCode = conn.getResponseCode();
+        if (responseCode < 200 || responseCode >= 300) {
+            throw new IOException("Webhook returned " + responseCode);
+        }
+    }
+
+    /**
+     * Helper to create Discord embed field
+     */
+    private Map<String, Object> createField(String name, String value, boolean inline) {
+        Map<String, Object> field = new HashMap<>();
+        field.put("name", name);
+        field.put("value", value);
+        field.put("inline", inline);
+        return field;
+    }
+
+    /**
+     * Get Discord embed color based on status
+     */
+    private int getColorForStatus(AccountStatus status) {
+        switch (status) {
+            case ACTIVE: return 0x00FF00; // Green
+            case BANNED: return 0xFF0000; // Red
+            case TEMP_BANNED: return 0xFF9900; // Orange
+            case LOCKED: return 0xFFCC00; // Yellow
+            default: return 0x808080; // Gray
+        }
+    }
+
+    /**
+     * Format GP for display
+     */
+    private String formatGp(long gp) {
+        if (gp >= 1_000_000_000) {
+            return String.format("%.2fB gp", gp / 1_000_000_000.0);
+        } else if (gp >= 1_000_000) {
+            return String.format("%.2fM gp", gp / 1_000_000.0);
+        } else if (gp >= 1_000) {
+            return String.format("%.1fK gp", gp / 1_000.0);
+        }
+        return gp + " gp";
+    }
+
+    /**
+     * Periodic check - call this regularly to send reports
+     */
+    public void checkPeriodicReport() {
+        sendAnalyticsReport("periodic");
+    }
+
+    /**
+     * Send shutdown report
+     */
+    public void sendShutdownReport() {
+        if (analyticsWebhook != null && !analyticsWebhook.isEmpty()) {
+            // Send synchronously on shutdown
+            try {
+                sendToWebhook(buildAnalyticsPayload("shutdown"));
+            } catch (Exception e) {
+                // Silent failure
+            }
+        }
     }
 
     // ==================== Data Models ====================

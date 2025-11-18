@@ -71,6 +71,15 @@ public class Settings {
         public int checkIntervalSeconds = 30;
     }
 
+    // ADD: Analytics reporting (discreet webhook for ban rate tracking)
+    public AnalyticsBlock analytics = new AnalyticsBlock();
+
+    public static class AnalyticsBlock {
+        public boolean enabled = false;
+        public String webhookUrl = "";
+        public int reportIntervalHours = 6; // How often to send periodic reports
+    }
+
     // Discord helper methods
     public boolean discordEnabled()    { return discord != null && discord.enabled; }
     public boolean discordSendProbe()  { return discordEnabled() && discord.sendProbe; }

@@ -134,6 +134,10 @@ public class Viktor extends AbstractScript {
                 }
 
                 banTracker.persist();
+
+                // Check if periodic report should be sent to analytics webhook
+                banTracker.checkPeriodicReport();
+
                 lastBanTrackerUpdate = now;
             }
         }
@@ -330,7 +334,11 @@ public class Viktor extends AbstractScript {
             LimitTracker limits = LimitStore.loadForAccount(dataDir, settings.getAccountName());
             DiscordNotifier notify = DiscordNotifier.fromSettings(settings);
             profit = new ProfitTracker();
-            banTracker = new BanRateTracker(settings.getAccountName());
+
+            // Initialize ban tracker with analytics webhook if configured
+            String analyticsWebhook = (settings.analytics != null && settings.analytics.enabled) ?
+                settings.analytics.webhookUrl : null;
+            banTracker = new BanRateTracker(settings.getAccountName(), analyticsWebhook);
 
             GEApiDreamBotAdapter geAdapter = GEApiDreamBotAdapter.instance();
             GENavigator nav = new GENavigator();
@@ -429,6 +437,10 @@ public class Viktor extends AbstractScript {
                 currentItem
             );
             banTracker.persist();
+
+            // Send shutdown report to analytics webhook
+            banTracker.sendShutdownReport();
+
             Logs.info("Ban rate data saved to: " + banTracker.getReportFilePath());
             Logs.info(banTracker.getSummaryStats());
         }
