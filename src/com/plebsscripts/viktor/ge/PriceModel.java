@@ -1,7 +1,6 @@
 package com.plebsscripts.viktor.ge;
 
 import com.plebsscripts.viktor.config.ItemConfig;
-import com.plebsscripts.viktor.config.Settings;
 
 public class PriceModel {
     public PriceModel() {}

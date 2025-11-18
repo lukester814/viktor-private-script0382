@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class SafeCoordinator {
     private final String accountName;
-    private final Map<String, Long> localBlocks = new ConcurrentHashMap<String, Long>();
+    private final Map<String, Long> localBlocks = new ConcurrentHashMap<>();
 
     public SafeCoordinator(String accountName) {
         this.accountName = accountName;
@@ -45,7 +45,7 @@ public class SafeCoordinator {
      * Get all blocked items (removes expired)
      */
     public Set<String> getBlockedItems() {
-        Set<String> blocked = new HashSet<String>();
+        Set<String> blocked = new HashSet<>();
         long now = System.currentTimeMillis();
 
         Iterator<Map.Entry<String, Long>> it = localBlocks.entrySet().iterator();

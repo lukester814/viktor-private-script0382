@@ -33,7 +33,6 @@ public class Viktor extends AbstractScript {
     private AppGUI gui;
     private com.plebsscripts.viktor.ui.OnPaintOverlay overlay;
     private ProfitTracker profit;
-    private HotReloader hotReloader;
     private File dataDir;
 
     // Flag to track if we've initialized after Start button
@@ -377,11 +376,6 @@ public class Viktor extends AbstractScript {
     @Override
     public void onExit() {
         Logs.info("Viktor stopping...");
-
-        // Stop hot reloader
-        if (hotReloader != null) {
-            hotReloader.stop();
-        }
 
         // Save state
         if (state != null && dataDir != null) {

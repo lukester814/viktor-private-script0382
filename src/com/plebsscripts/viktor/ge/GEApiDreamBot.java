@@ -51,12 +51,6 @@ public class GEApiDreamBot {
         trackedOffers.remove(offerId);
     }
 
-    /** Mark an offer as partially updated (adjust remaining qty). */
-    public void updateOfferRemaining(int offerId, int remainingQty) {
-        OfferInfo oi = trackedOffers.get(offerId);
-        if (oi != null) oi.remainingQty = remainingQty;
-    }
-
     /**
      * Conservative freeSlots count:
      * - Try to reflectively read the DreamBot GrandExchange slots count if possible.

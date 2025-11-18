@@ -50,16 +50,4 @@ public class HTTPFetcher {
             conn.disconnect();
         }
     }
-
-    /**
-     * Test if URL is reachable
-     */
-    public static boolean testUrl(String urlString) {
-        try {
-            fetch(urlString, 5000);
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
-    }
 }

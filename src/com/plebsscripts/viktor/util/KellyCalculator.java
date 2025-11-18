@@ -59,22 +59,6 @@ public class KellyCalculator {
         return investment;
     }
 
-
-    public static boolean isSafeToTrade(double winProbability, int margin, int buyPrice) {
-        // Reject if probUp is unrealistic
-        if (winProbability < 0.3 || winProbability > 0.95) {
-            return false; // Suspicious probability
-        }
-
-        // Reject if margin is too thin
-        double marginPct = (double) margin / buyPrice;
-        if (marginPct < 0.01) { // Less than 1% margin
-            return false; // Too risky
-        }
-
-        return true;
-    }
-
     /**
      * Calculate quantity to buy based on Kelly Criterion
      *

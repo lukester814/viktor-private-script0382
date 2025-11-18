@@ -153,16 +153,4 @@ public class Profiles {
             Logs.info("Created default profile");
         }
     }
-
-    /**
-     * Duplicate an existing profile with a new name
-     */
-    public static boolean duplicate(File dataDir, String sourceName, String newName) {
-        Settings source = load(dataDir, sourceName);
-        if (source == null) {
-            return false;
-        }
-
-        return save(dataDir, newName, source);
-    }
 }

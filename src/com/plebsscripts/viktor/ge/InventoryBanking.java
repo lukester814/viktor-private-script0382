@@ -75,62 +75,6 @@ public class InventoryBanking {
     }
 
     /**
-     * Withdraw coins from bank
-     */
-    public boolean openAndWithdrawCoins(int amount) {
-        try {
-            if (!Bank.isOpen()) {
-                if (!openBank()) {
-                    return false;
-                }
-            }
-
-            if (Bank.contains("Coins")) {
-                Bank.withdraw("Coins", amount);
-                Logs.info("Withdrew " + amount + " coins");
-                sleep(600, 1000);
-                Bank.close();
-                return true;
-            }
-
-            Logs.warn("No coins found in bank!");
-            return false;
-
-        } catch (Exception e) {
-            Logs.warn("withdrawCoins failed: " + e.getMessage());
-            return false;
-        }
-    }
-
-    /**
-     * Withdraw all coins from bank
-     */
-    public boolean withdrawAllCoins() {
-        try {
-            if (!Bank.isOpen()) {
-                if (!openBank()) {
-                    return false;
-                }
-            }
-
-            if (Bank.contains("Coins")) {
-                Bank.withdrawAll("Coins");
-                Logs.info("Withdrew all coins");
-                sleep(600, 1000);
-                Bank.close();
-                return true;
-            }
-
-            Logs.warn("No coins in bank");
-            return false;
-
-        } catch (Exception e) {
-            Logs.warn("withdrawAllCoins failed: " + e.getMessage());
-            return false;
-        }
-    }
-
-    /**
      * Open the nearest bank
      */
     private boolean openBank() {
@@ -167,32 +111,6 @@ public class InventoryBanking {
         } catch (Exception e) {
             return false;
         }
-    }
-
-    /**
-     * Get coin count in inventory
-     */
-    public int getCoins() {
-        try {
-            return Inventory.count("Coins");
-        } catch (Exception e) {
-            return 0;
-        }
-    }
-
-    /**
-     * Check if inventory is full
-     */
-    public boolean isFull() {
-        return Inventory.isFull();
-    }
-
-    /**
-     * Check if inventory is empty (except coins)
-     */
-    public boolean isEmpty() {
-        return Inventory.count(item ->
-                item != null && !item.getName().equals("Coins")) == 0;
     }
 
     // Helper sleep method

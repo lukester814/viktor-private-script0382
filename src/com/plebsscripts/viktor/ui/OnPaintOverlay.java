@@ -11,8 +11,6 @@ import org.dreambot.api.wrappers.widgets.WidgetChild;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
-import java.time.Duration;
-import java.time.Instant;
 import java.text.DecimalFormat;
 
 /**

@@ -115,7 +115,4 @@ public final class WorldDetector {
         }
         return false;
     }
-
-    public static boolean hopToF2P() { return hopTo(false); }
-    public static boolean hopToP2P() { return hopTo(true); }
 }

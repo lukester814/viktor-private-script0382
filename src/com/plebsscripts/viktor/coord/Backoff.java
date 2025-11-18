@@ -55,17 +55,6 @@ public class Backoff {
     }
 
     /**
-     * Sleep with a custom delay (doesn't affect backoff state)
-     */
-    public static void sleepMs(long ms) {
-        try {
-            Thread.sleep(ms);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-    }
-
-    /**
      * Sleep with randomization (prevents thundering herd)
      */
     public void sleepWithJitter() {
@@ -81,18 +70,4 @@ public class Backoff {
     // Getters
     public long getCurrentDelay() { return currentDelayMs; }
     public int getAttempts() { return attempts; }
-    public boolean hasExceededMaxAttempts(int maxAttempts) {
-        return attempts >= maxAttempts;
-    }
-
-    /**
-     * Check if we should give up retrying
-     */
-    public boolean shouldGiveUp(int maxAttempts) {
-        if (attempts >= maxAttempts) {
-            Logs.warn("Backoff: Exceeded max attempts (" + maxAttempts + ")");
-            return true;
-        }
-        return false;
-    }
 }

@@ -66,7 +66,7 @@ public class StateMachine {
                         com.plebsscripts.viktor.ge.GEInteractionHandler handler) {
         this.settings = s;
         this.items = it;
-        this.workingQueue = new ArrayList<ItemConfig>(it);
+        this.workingQueue = new ArrayList<>(it);
         this.smartRotation = new SmartRotation(jsonCoord, lt, s.getAccountName());
         this.coord = c;
         this.limits = lt;

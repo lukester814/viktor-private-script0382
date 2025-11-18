@@ -30,16 +30,6 @@ public class ItemTableModel extends AbstractTableModel {
     }
 
     /**
-     * Get item at specific row
-     */
-    public ItemConfig getItemAt(int row) {
-        if (row >= 0 && row < items.size()) {
-            return items.get(row);
-        }
-        return null;
-    }
-
-    /**
      * Get all items
      */
     public List<ItemConfig> getItems() {

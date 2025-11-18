@@ -21,14 +21,14 @@ public class ConfigPersonalizer {
      */
     public static List<ItemConfig> personalizeForAccount(List<ItemConfig> rawConfigs, String accountName) {
         if (rawConfigs == null || rawConfigs.isEmpty()) {
-            return new ArrayList<ItemConfig>();
+            return new ArrayList<>();
         }
 
         // Generate consistent seed from account name
         long seed = accountName.hashCode();
         Random rng = new Random(seed);
 
-        List<ItemConfig> personalized = new ArrayList<ItemConfig>();
+        List<ItemConfig> personalized = new ArrayList<>();
 
         // Each account trades 60-85% of items (random selection)
         double selectionRate = 0.60 + (rng.nextDouble() * 0.25);
@@ -131,7 +131,7 @@ public class ConfigPersonalizer {
      * Filter out unprofitable items after GE tax (1%)
      */
     public static List<ItemConfig> filterUnprofitable(List<ItemConfig> configs) {
-        List<ItemConfig> profitable = new ArrayList<ItemConfig>();
+        List<ItemConfig> profitable = new ArrayList<>();
 
         for (ItemConfig ic : configs) {
             int grossProfit = ic.estSell - ic.estBuy;

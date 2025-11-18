@@ -180,33 +180,6 @@ public class GEInteractionHandler {
         return false;
     }
 
-    /**
-     * Buys an item
-     */
-    public boolean buyItem(String itemName, int price, int quantity) {
-        Logger.log("[GE] Buying " + quantity + "x " + itemName + " @ " + price + "gp");
-
-        if (!clickSlot(1)) {
-            return false;
-        }
-
-        Sleep.sleep(400, 800);
-
-        typeItemNameHumanLike(itemName);
-
-        Sleep.sleep(600, 1200);
-
-        return true;
-    }
-
-    /**
-     * Sells an item
-     */
-    public boolean sellItem(String itemName, int price, int quantity) {
-        Logger.log("[GE] Selling " + quantity + "x " + itemName + " @ " + price + "gp");
-        return true;
-    }
-
     // ============================================================================
     // HELPER METHODS
     // ============================================================================

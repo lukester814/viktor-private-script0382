@@ -102,56 +102,6 @@ public class CoordinatorClient {
         }
     }
 
-    /**
-     * Get status info for debugging
-     */
-    public String getStatus() {
-        return String.format("Coordinator{url=%s, available=%s, backoff=%dms}",
-                serverUrl, serverAvailable, backoff.getCurrentDelay());
-    }
-
-    /**
-     * Check if a specific item is blocked by another bot
-     */
-    public boolean isItemBlocked(String itemName) {
-        Set<String> blocked = getBlockedItems();
-        return blocked.contains(itemName);
-    }
-
-    /**
-     * Get detailed info about who blocked which items
-     */
-    public Map<String, String> getBlockedItemsWithAccounts() {
-        Map<String, String> result = new HashMap<>();
-
-        try {
-            String response = httpGet(serverUrl + "/list");
-            // Parse: {"blocked":[{"item":"Maple logs","account":"Bot1"},...]}
-
-            String[] entries = response.split("\\{\"item\":");
-            for (int i = 1; i < entries.length; i++) {
-                String entry = entries[i];
-
-                // Extract item name
-                int itemStart = entry.indexOf("\"") + 1;
-                int itemEnd = entry.indexOf("\"", itemStart);
-                String item = entry.substring(itemStart, itemEnd);
-
-                // Extract account name
-                int accStart = entry.indexOf("\"account\":\"") + 11;
-                int accEnd = entry.indexOf("\"", accStart);
-                String account = entry.substring(accStart, accEnd);
-
-                result.put(item, account);
-            }
-
-        } catch (Exception e) {
-            Logs.warn("getBlockedItemsWithAccounts failed: " + e.getMessage());
-        }
-
-        return result;
-    }
-
     // === HTTP helpers ===
 
     private String httpGet(String urlStr) throws IOException {
